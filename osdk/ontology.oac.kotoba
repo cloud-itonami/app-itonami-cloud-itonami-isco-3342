@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isco-3342
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.legalsecretaryisco3342.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isco-3342")
+  (:iri-base "https://itonami.cloud/ns/legal-secretary-isco-3342#")
+
+  (class :legal-secretary-isco-3342/CaseFile
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-secretary-isco-3342/DomainGovernedArtifact])
+    (:primary-key :legal-secretary-isco-3342/entityId)
+    (:required [:legal-secretary-isco-3342/entityId :legal-secretary-isco-3342/matterNumber :legal-secretary-isco-3342/docketStatus :legal-secretary-isco-3342/intakeDate :legal-secretary-isco-3342/attorneyProvenance :legal-secretary-isco-3342/isEscalated])
+    (:invariant "A CaseFile cannot transition to committed state unless attorneyProvenance is non-empty and verified.")
+    (:meaning "Enforces that attorney provenance is always verified and no case file is committed without a valid attorney identity on record."))
+
+  (class :legal-secretary-isco-3342/DocumentRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-secretary-isco-3342/DomainGovernedArtifact])
+    (:primary-key :legal-secretary-isco-3342/entityId)
+    (:required [:legal-secretary-isco-3342/entityId :legal-secretary-isco-3342/documentType :legal-secretary-isco-3342/filingDate :legal-secretary-isco-3342/pageCount :legal-secretary-isco-3342/isVerified])
+    (:invariant "An ActorRun must progress through stages in order; no stage may be skipped except via explicit hold or escalate transitions.")
+    (:meaning "Models the ordered state-graph stages (intake, advise, govern, decide, commit, hold) that an ActorRun traverses."))
+
+  (class :legal-secretary-isco-3342/DocketEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-secretary-isco-3342/DomainGovernedArtifact])
+    (:primary-key :legal-secretary-isco-3342/entityId)
+    (:required [:legal-secretary-isco-3342/entityId :legal-secretary-isco-3342/entrySequence :legal-secretary-isco-3342/eventDescription :legal-secretary-isco-3342/deadlineDate :legal-secretary-isco-3342/isDeadlineMissed])
+    (:invariant "A DocketEntry with a deadlineDate must be flagged isDeadlineMissed=true if the current time exceeds deadlineDate without resolution.")
+    (:meaning "Monitors docket entries for approaching or missed deadlines and triggers escalation when thresholds are breached."))
+
+  (class :legal-secretary-isco-3342/GovernorPolicy
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-secretary-isco-3342/DomainGovernedArtifact])
+    (:primary-key :legal-secretary-isco-3342/entityId)
+    (:required [:legal-secretary-isco-3342/entityId :legal-secretary-isco-3342/policyType :legal-secretary-isco-3342/isHardInvariant :legal-secretary-isco-3342/evaluationWeight :legal-secretary-isco-3342/lastEvaluatedAt])
+    (:invariant "An AuditLedgerEntry with isImmutable=true must reject any subsequent write operations.")
+    (:meaning "Guarantees that once an AuditLedgerEntry is sealed, its recordedAt, actionType, and actorIdentity fields cannot be modified."))
+
+  (class :legal-secretary-isco-3342/ActorRun
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-secretary-isco-3342/DomainGovernedArtifact])
+    (:primary-key :legal-secretary-isco-3342/entityId)
+    (:required [:legal-secretary-isco-3342/entityId :legal-secretary-isco-3342/currentStage :legal-secretary-isco-3342/startedAt :legal-secretary-isco-3342/completedAt :legal-secretary-isco-3342/outcomeStatus :legal-secretary-isco-3342/retryCount])
+    (:invariant "A DocumentRecord cannot be linked to a DocketEntry unless isVerified=true.")
+    (:meaning "Validates that a DocumentRecord has passed page-count and type verification before being linked to a DocketEntry."))
+
+  (class :legal-secretary-isco-3342/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:legal-secretary-isco-3342/DomainGovernedArtifact])
+    (:primary-key :legal-secretary-isco-3342/entityId)
+    (:required [:legal-secretary-isco-3342/entityId :legal-secretary-isco-3342/actionType :legal-secretary-isco-3342/actorIdentity :legal-secretary-isco-3342/recordedAt :legal-secretary-isco-3342/isImmutable])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable, append-only record of a governance decision or state transition for compliance and traceability."))
+
+  (relation :legal-secretary-isco-3342/caseFileContainsDocument
+    (:from :legal-secretary-isco-3342/CaseFile)
+    (:to :legal-secretary-isco-3342/DocumentRecord)
+    (:foreign-key :legal-secretary-isco-3342/entityId))
+
+  (relation :legal-secretary-isco-3342/caseFileHasDocketEntries
+    (:from :legal-secretary-isco-3342/CaseFile)
+    (:to :legal-secretary-isco-3342/DocketEntry)
+    (:foreign-key :legal-secretary-isco-3342/entityId))
+
+  (relation :legal-secretary-isco-3342/actorRunEvaluatedByPolicy
+    (:from :legal-secretary-isco-3342/ActorRun)
+    (:to :legal-secretary-isco-3342/GovernorPolicy)
+    (:foreign-key :legal-secretary-isco-3342/entityId))
+
+  (relation :legal-secretary-isco-3342/actorRunProducedAuditEntry
+    (:from :legal-secretary-isco-3342/ActorRun)
+    (:to :legal-secretary-isco-3342/AuditLedgerEntry)
+    (:foreign-key :legal-secretary-isco-3342/entityId))
+
+  (relation :legal-secretary-isco-3342/documentRecordLinkedToDocketEntry
+    (:from :legal-secretary-isco-3342/DocumentRecord)
+    (:to :legal-secretary-isco-3342/DocketEntry)
+    (:foreign-key :legal-secretary-isco-3342/entityId))
+
+  (action :legal-secretary-isco-3342/intake-case-file
+    (:target :legal-secretary-isco-3342/CaseFile)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new case file record from incoming matter information, triggering the actor pipeline intake stage."))
+
+  (action :legal-secretary-isco-3342/file-document-record
+    (:target :legal-secretary-isco-3342/DocumentRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Register a new document against a case file and initiate integrity verification."))
+
+  (action :legal-secretary-isco-3342/escalate-case-file
+    (:target :legal-secretary-isco-3342/CaseFile)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Flag a case file for human-in-the-loop review when the governor detects a hard invariant violation or escalation threshold."))
+
+  (action :legal-secretary-isco-3342/commit-actor-run
+    (:target :legal-secretary-isco-3342/ActorRun)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Finalize an actor run that passed all governor gates, writing the outcome to the audit ledger."))
+
+  (action :legal-secretary-isco-3342/hold-actor-run
+    (:target :legal-secretary-isco-3342/ActorRun)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Place an actor run in hold state when a hard invariant is violated, preventing further pipeline progression."))
+
+  (action :legal-secretary-isco-3342/seal-audit-ledger-entry
+    (:target :legal-secretary-isco-3342/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark an audit ledger entry as immutable to prevent post-hoc modification."))
+
+)
